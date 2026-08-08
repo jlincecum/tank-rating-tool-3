@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<title>Tank Fill Calculator</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:Arial,sans-serif;background:#f3f4f6;color:#111827}
+header{background:#1f2937;color:white;padding:18px 16px;text-align:center}
+h1{margin:0;font-size:24px}.wrap{max-width:650px;margin:auto;padding:14px}
+.card{background:white;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 8px #00000014}
+h2{font-size:18px;margin:0 0 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{font-size:13px;font-weight:bold;display:block;margin-bottom:5px}
+input{width:100%;padding:12px;border:1px solid #d1d5db;border-radius:9px;font-size:17px}
+button{width:100%;padding:14px;border:0;border-radius:10px;background:#2563eb;color:white;font-size:17px;font-weight:bold;margin-top:12px}
+button.secondary{background:#4b5563}.result{font-size:19px;padding:10px 0;border-bottom:1px solid #e5e7eb}
+.result:last-child{border-bottom:0}.value{float:right;font-weight:bold}.note{font-size:12px;color:#6b7280;margin-top:8px}
+.big{font-size:28px;font-weight:bold;text-align:center;padding:12px 0}
+@media(max-width:430px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Tank Fill Calculator</h1></header>
+<div class="wrap">
+<div class="card">
+<h2>Gauge & Flow Inputs</h2>
+<div class="grid">
+<div><label>Last Gauge (in)</label><input id="lastGauge" type="number" step="0.01" value="12.1"></div>
+<div><label>Current Gauge (in)</label><input id="currentGauge" type="number" step="0.01" value="10"></div>
+<div><label>Goal Out (in)</label><input id="goalOut" type="number" step="0.01" value="4"></div>
+<div><label>Gallons Per Inch (GPI)</label><input id="gpi" type="number" step="0.01" value="125.34"></div>
+</div>
+</div>
+
+<div class="card">
+<h2>24-Hour Gauge Times</h2>
+<div class="grid">
+<div><label>Last Gauge Time</label><input id="lastTime" type="time" value="08:00"></div>
+<div><label>Current Gauge Time</label><input id="currentTime" type="time" value="14:00"></div>
+</div>
+<button onclick="calculate()">Calculate</button>
+<button class="secondary" onclick="resetCalc()">Reset</button>
+</div>
+
+<div class="card">
+<h2>Calculation Results</h2>
+<div class="result">Hours Between Gauges <span class="value" id="hours">—</span></div>
+<div class="result">Inches Moved <span class="value" id="inchesMoved">—</span></div>
+<div class="result">Total Gallons Moved <span class="value" id="gallonsMoved">—</span></div>
+<div class="result">Calculated GPM <span class="value" id="gpm">—</span></div>
+<div class="result">Inches Between Current & Goal <span class="value" id="inchesLeft">—</span></div>
+<div class="result">Gallons Left to Goal <span class="value" id="gallonsLeft">—</span></div>
+<div class="big" id="timeToGoal">Time to Goal: —</div>
+<div class="note">Inches between current and goal = absolute difference between current gauge and goal out. Example: 12.1 to 48 = 35.9 inches. Formula: gallons moved ÷ hours between gauges ÷ 60 = GPM. Gallons left ÷ GPM ÷ 60 = hours remaining.</div>
+</div>
+</div>
+
+<script>
+function num(id){return parseFloat(document.getElementById(id).value)}
+function fmt(x,d=2){return Number.isFinite(x)?x.toFixed(d):"—"}
+function elapsedHours(a,b){
+  let [ah,am]=a.split(':').map(Number), [bh,bm]=b.split(':').map(Number);
+  let A=ah*60+am, B=bh*60+bm;
+  if(B<A) B+=1440;
+  return (B-A)/60;
+}
+function calculate(){
+  const last=num('lastGauge'), current=num('currentGauge'), goal=num('goalOut'), gpi=num('gpi');
+  const lt=document.getElementById('lastTime').value, ct=document.getElementById('currentTime').value;
+  const hrs=elapsedHours(lt,ct);
+
+  // Gauge/outage readings: the amount changed since the last gauge.
+  const inchesMoved=last-current;
+  const gallonsMoved=inchesMoved*gpi;
+  const gpm=gallonsMoved/hrs/60;
+
+  // Goal Out is the target outage. With a current outage of 12.1 and
+  // a goal of 48, the distance between them is 48 - 12.1 = 35.9 inches.
+  const inchesLeft=Math.abs(goal-current);
+  const gallonsLeft=inchesLeft*gpi;
+  const hoursLeft=(gpm>0)?gallonsLeft/gpm/60:NaN;
+
+  document.getElementById('hours').textContent=fmt(hrs);
+  document.getElementById('inchesMoved').textContent=fmt(Math.abs(inchesMoved))+" in";
+  document.getElementById('gallonsMoved').textContent=fmt(Math.abs(gallonsMoved))+" gal";
+  document.getElementById('gpm').textContent=fmt(Math.abs(gpm))+" GPM";
+  document.getElementById('inchesLeft').textContent=fmt(inchesLeft)+" in";
+  document.getElementById('gallonsLeft').textContent=fmt(gallonsLeft)+" gal";
+  document.getElementById('timeToGoal').textContent =
+    Number.isFinite(hoursLeft) && hoursLeft>=0 ? "Time to Goal: "+fmt(hoursLeft)+" hours" : "Check gauge/time inputs";
+}
+function resetCalc(){
+  document.getElementById('lastGauge').value=12.1;
+  document.getElementById('currentGauge').value=10;
+  document.getElementById('goalOut').value=4;
+  document.getElementById('gpi').value=125.34;
+  document.getElementById('lastTime').value='08:00';
+  document.getElementById('currentTime').value='14:00';
+  ['hours','inchesMoved','gallonsMoved','gpm','inchesLeft','gallonsLeft'].forEach(id=>document.getElementById(id).textContent='—');
+  document.getElementById('timeToGoal').textContent='Time to Goal: —';
+}
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
